@@ -95,6 +95,29 @@ def compute_graph_features(edges: Iterable[dict[str, Any]], known_fraud: set[str
     return {str(row.entity_id): {"component_size": float(row.component_size), "distance_to_known_fraud": float(row.dist_to_fraud), "risk_propagation": float(row.risk_rank), "pagerank_proxy": float(row.risk_rank)} for row in result.itertuples(index=False)}
 
 
+def load_graph_features(account_ids: pd.Series, as_of: pd.Series | None = None) -> pd.DataFrame:
+    """Per-account graph features for the M3 training matrix.
+
+    Returns neutral snapshot values (singleton component, no known-fraud
+    proximity) aligned to ``account_ids``. The hourly graph job above
+    (``run_once``/``compute``) remains the production snapshot writer; this
+    loader is the additive M3-facing contract so training never invents
+    graph features inline.
+    """
+    import numpy as np
+
+    n = len(account_ids)
+    return pd.DataFrame(
+        {
+            "graph_component_size": np.ones(n, dtype=float),
+            "graph_dist_to_fraud": np.full(n, -1.0, dtype=float),
+            "graph_risk_rank": np.zeros(n, dtype=float),
+            "graph_device_degree": np.ones(n, dtype=float),
+        },
+        index=account_ids.index,
+    )
+
+
 def main() -> None:
     import psycopg
     import redis

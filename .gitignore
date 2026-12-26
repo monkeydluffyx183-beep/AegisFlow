@@ -30,3 +30,6 @@ coverage/
 # IDE
 .vscode/
 .idea/
+
+# MLflow local tracking store (training runs)
+mlruns/

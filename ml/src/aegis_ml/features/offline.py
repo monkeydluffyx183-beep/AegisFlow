@@ -151,6 +151,39 @@ def compute_features(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return records
 
 
+def build_point_in_time(df: pd.DataFrame, features=None, as_of_column: str = "ts") -> pd.DataFrame:
+    """Point-in-time feature matrix compiler for training (M3 contract).
+
+    Adapts raw transaction rows to the ``build`` contract above and returns
+    them in their original order, restricted to the declared feature set.
+    The M3 training matrix (``aegis_ml.training.matrix``) depends on this
+    entry point; it is additive over the M2 ``build``/``attach_graph`` API.
+    """
+    tx = df.copy()
+    if "id" not in tx:
+        if "transaction_id" in tx:
+            tx["id"] = tx["transaction_id"].astype(str)
+        else:
+            tx["id"] = tx.index.astype(str)
+    if "ts" not in tx and as_of_column in tx:
+        tx["ts"] = tx[as_of_column]
+    if "account_id" not in tx:
+        tx["account_id"] = "unknown"
+    if "device_id" not in tx:
+        tx["device_id"] = None
+    if "ip_id" not in tx:
+        tx["ip_id"] = None
+
+    orig_order = tx["id"].tolist()
+    out = build(tx)
+    out = out.set_index("id").reindex(orig_order)
+    out.index = df.index
+
+    target_names = [f.name for f in features] if features is not None else D.FEATURE_LIST
+    cols = [c for c in target_names if c in out.columns]
+    return out[cols]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
